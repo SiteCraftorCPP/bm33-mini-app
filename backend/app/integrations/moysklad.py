@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass
 from typing import Any
@@ -60,17 +61,25 @@ class MoySklad:
 
     async def _request(self, method: str, path: str, *, json: Any = None, params: dict | None = None) -> Any:
         assert self._client is not None
-        response = await self._client.request(
-            method,
-            f"{API}{path}",
-            headers={
-                "Authorization": f"Bearer {self.token}",
-                "Accept-Encoding": "gzip",
-                "Content-Type": "application/json",
-            },
-            json=json,
-            params=params,
-        )
+        response = None
+        for attempt in range(6):
+            response = await self._client.request(
+                method,
+                f"{API}{path}",
+                headers={
+                    "Authorization": f"Bearer {self.token}",
+                    "Accept-Encoding": "gzip",
+                    "Content-Type": "application/json",
+                },
+                json=json,
+                params=params,
+            )
+            if response.status_code != 429:
+                break
+            await asyncio.sleep(min(3 * (attempt + 1), 15))
+        if method in {"POST", "PUT", "DELETE"}:
+            await asyncio.sleep(0.2)
+        assert response is not None
         if response.status_code >= 400:
             raise MoySkladError(f"{method} {path} → {response.status_code}: {response.text[:500]}")
         if response.status_code == 204 or not response.content:
