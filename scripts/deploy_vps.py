@@ -14,6 +14,20 @@ SA_LOCAL = Path(
 )
 REMOTE_SA = "/etc/ches-hockey/google-service-account.json"
 ENV_REMOTE = "/etc/ches-hockey/env"
+LOCAL_ENV = ROOT / ".env"
+
+
+def load_local_env_key(key: str) -> str:
+    if not LOCAL_ENV.is_file():
+        return ""
+    for line in LOCAL_ENV.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line.startswith("#") or "=" not in line:
+            continue
+        name, value = line.split("=", 1)
+        if name.strip() == key:
+            return value.strip()
+    return ""
 
 
 def parse_pas(text: str) -> dict[str, str]:
@@ -44,6 +58,10 @@ def main() -> None:
     if not SA_LOCAL.is_file():
         raise SystemExit(f"Service account JSON not found: {SA_LOCAL}")
 
+    moysklad_token = load_local_env_key("MOYSKLAD_TOKEN")
+    if not moysklad_token:
+        raise SystemExit("В локальном .env нет MOYSKLAD_TOKEN")
+
     env_body = f"""APP_ENV=production
 DATABASE_URL=sqlite:////var/lib/ches-hockey/ches_hockey.sqlite3
 FRONTEND_URL=https://{cfg['domain']}
@@ -57,6 +75,7 @@ MANAGER_TELEGRAM_USERNAME=Ches2424
 GOOGLE_SHEET_ID=1Jvgo--zRkIQsdl5X1JWGeGsRQybH1r2XO84955qrtPY
 GOOGLE_SERVICE_ACCOUNT_FILE={REMOTE_SA}
 SHEETS_SYNC_INTERVAL_SECONDS=60
+MOYSKLAD_TOKEN={moysklad_token}
 """
 
     client = paramiko.SSHClient()

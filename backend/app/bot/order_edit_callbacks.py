@@ -89,6 +89,16 @@ async def handle_order_edit_callback(service: TelegramService, call: CallbackQue
                 )
                 await call.answer("Позиция убрана")
                 page = 0
+            if order.status == "accepted" and action in {"p", "d", "x"}:
+                try:
+                    from app.integrations.moysklad import push_accepted_order
+
+                    await push_accepted_order(db, service.settings.moysklad_token, order_id)
+                    order = db.scalar(
+                        select(Order).where(Order.id == order_id).options(selectinload(Order.items))
+                    )
+                except Exception:
+                    service.log.exception("moysklad order edit sync failed", extra={"order_id": order_id})
             elif action not in {"list", "done", "i", "xd"}:
                 await call.answer()
                 return

@@ -33,6 +33,10 @@ def _ensure_sqlite_columns(db_engine) -> None:
             conn.execute(text("ALTER TABLE orders ADD COLUMN promo_code VARCHAR(32) DEFAULT ''"))
         if "discount" not in columns:
             conn.execute(text("ALTER TABLE orders ADD COLUMN discount INTEGER DEFAULT 0"))
+        if "moysklad_order_id" not in columns:
+            conn.execute(text("ALTER TABLE orders ADD COLUMN moysklad_order_id VARCHAR(64) DEFAULT ''"))
+        if "moysklad_demand_id" not in columns:
+            conn.execute(text("ALTER TABLE orders ADD COLUMN moysklad_demand_id VARCHAR(64) DEFAULT ''"))
 
 
 async def _warm_image_caches(settings) -> None:
@@ -61,6 +65,15 @@ async def refresh_catalog(app: FastAPI) -> None:
 
     with SessionLocal() as db:
         restocked = sync_catalog(db, products)
+    token = app.state.settings.moysklad_token
+    if token:
+        try:
+            from app.integrations.moysklad import mirror_catalog
+
+            with SessionLocal() as db:
+                await mirror_catalog(db, token)
+        except Exception:
+            log.exception("MoySklad mirror failed")
     asyncio.create_task(_warm_image_caches(app.state.settings))
     if restocked:
         await app.state.telegram.notify_restock(restocked)

@@ -71,6 +71,8 @@ class Order(Base):
     promo_code: Mapped[str] = mapped_column(String(32), default="")
     discount: Mapped[int] = mapped_column(Integer, default=0)
     total: Mapped[int] = mapped_column(Integer)
+    moysklad_order_id: Mapped[str] = mapped_column(String(64), default="")
+    moysklad_demand_id: Mapped[str] = mapped_column(String(64), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     items: Mapped[list[OrderItem]] = relationship(back_populates="order", cascade="all, delete-orphan")

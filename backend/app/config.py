@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     google_service_account_file: str = ""
     catalog_image_dir: str = ""
     sheets_sync_interval_seconds: int = 60
+    moysklad_token: str = ""
 
     model_config = SettingsConfigDict(
         env_file=(Path(__file__).resolve().parents[2] / ".env", ".env"),

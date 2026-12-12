@@ -136,6 +136,15 @@ class TelegramService:
                     return
                 order.status = new_status
                 db.commit()
+                try:
+                    from app.integrations.moysklad import cancel_accepted_order, push_accepted_order
+
+                    if new_status == "accepted" and previous_status != "accepted":
+                        await push_accepted_order(db, self.settings.moysklad_token, order_id)
+                    elif new_status == "cancelled" and previous_status == "accepted":
+                        await cancel_accepted_order(self.settings.moysklad_token, order_id)
+                except Exception:
+                    self.log.exception("moysklad order sync failed", extra={"order_id": order_id})
                 order = db.scalar(
                     select(Order)
                     .where(Order.id == order_id)
