@@ -4,6 +4,20 @@ import pytest
 from app.integrations.moysklad import MoySklad, stock_deltas
 
 
+def test_stock_row_matches_external_code_not_href_query() -> None:
+    from app.integrations.moysklad import stock_row_code
+
+    code = stock_row_code(
+        {
+            "externalCode": "variant-abc",
+            "meta": {"href": "https://api.moysklad.ru/api/remap/1.2/entity/product/x?expand=supplier"},
+            "quantity": 8564,
+        },
+        {},
+    )
+    assert code == "variant-abc"
+
+
 def test_stock_deltas() -> None:
     enters, losses = stock_deltas({"a": 2, "b": 5}, {"a": 4, "b": 1, "c": 3})
     assert enters == {"a": 2, "c": 3}

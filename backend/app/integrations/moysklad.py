@@ -21,6 +21,14 @@ class MoySkladError(RuntimeError):
     pass
 
 
+def stock_row_code(row: dict[str, Any], by_href: dict[str, str]) -> str:
+    code = str(row.get("externalCode") or row.get("article") or "")
+    if code:
+        return code
+    href = str((row.get("meta") or {}).get("href") or "").split("?", 1)[0]
+    return by_href.get(href, "")
+
+
 def stock_deltas(current: dict[str, int], target: dict[str, int]) -> tuple[dict[str, int], dict[str, int]]:
     """Return (enter, loss) quantities so MoySklad physical stock matches the sheet."""
     enters: dict[str, int] = {}
@@ -173,14 +181,13 @@ class MoySklad:
     async def quantities_by_external_code(self) -> dict[str, int]:
         refs = await self.refs()
         products = await self.products_by_external_code()
-        by_href = {row["meta"]["href"]: code for code, row in products.items()}
+        by_href = {row["meta"]["href"].split("?", 1)[0]: code for code, row in products.items()}
         store_href = refs.store["meta"]["href"]
         rows = await self._paged("/report/stock/all", params={"filter": f"store={store_href}"})
         quantities: dict[str, int] = {}
         for row in rows:
-            href = ((row.get("meta") or {}).get("href")) or ""
-            code = by_href.get(href)
-            if not code:
+            code = stock_row_code(row, by_href)
+            if code not in products:
                 continue
             quantities[code] = int(float(row.get("quantity") or 0))
         return quantities
