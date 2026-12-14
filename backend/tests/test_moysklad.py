@@ -18,6 +18,13 @@ def test_stock_row_matches_external_code_not_href_query() -> None:
     assert code == "variant-abc"
 
 
+def test_lot_price_uses_buy_price() -> None:
+    from app.integrations.moysklad import lot_price
+
+    assert lot_price({"buyPrice": {"value": 380000}}) == 380000
+    assert lot_price({}) == 0
+
+
 def test_stock_deltas() -> None:
     enters, losses = stock_deltas({"a": 2, "b": 5}, {"a": 4, "b": 1, "c": 3})
     assert enters == {"a": 2, "c": 3}
@@ -42,6 +49,8 @@ async def test_push_order_creates_counterparty_and_documents() -> None:
                 200,
                 json={"rows": [{"meta": {"href": "rub"}, "isoCode": "RUB"}], "meta": {"size": 1}},
             )
+        if path.endswith("/entity/productfolder") and request.method == "GET":
+            return httpx.Response(200, json={"rows": [], "meta": {"size": 0}})
         if path.endswith("/entity/product") and request.method == "GET":
             return httpx.Response(200, json={"rows": [], "meta": {"size": 0}})
         if path.endswith("/entity/product") and request.method == "POST":

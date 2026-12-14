@@ -21,6 +21,11 @@ class MoySkladError(RuntimeError):
     pass
 
 
+def lot_price(product: dict[str, Any]) -> int:
+    """Себестоимость партии в копейках: закупочная цена карточки товара."""
+    return int(((product.get("buyPrice") or {}).get("value") or 0))
+
+
 def stock_row_code(row: dict[str, Any], by_href: dict[str, str]) -> str:
     code = str(row.get("externalCode") or row.get("article") or "")
     if code:
@@ -146,8 +151,17 @@ class MoySklad:
             "priceType": {"meta": self._refs.price_type["meta"]},
         }
 
+    async def ensure_folders(self, names: list[str]) -> dict[str, dict[str, Any]]:
+        existing = {str(row.get("name") or ""): row for row in await self._paged("/entity/productfolder")}
+        for name in names:
+            if not name or name in existing:
+                continue
+            existing[name] = await self._request("POST", "/entity/productfolder", json={"name": name})
+        return existing
+
     async def ensure_products(self, specs: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         await self.refs()
+        folders = await self.ensure_folders([str(spec.get("category") or "") for spec in specs])
         existing = await self.products_by_external_code()
         to_create: list[dict[str, Any]] = []
         for spec in specs:
@@ -160,6 +174,9 @@ class MoySklad:
                 "description": spec.get("description") or "",
                 "salePrices": [self._sale_price(spec["price"])],
             }
+            folder = folders.get(str(spec.get("category") or ""))
+            if folder is not None:
+                body["productFolder"] = {"meta": folder["meta"]}
             if current is None:
                 to_create.append(body)
                 continue
@@ -167,7 +184,12 @@ class MoySklad:
             for price in current.get("salePrices") or []:
                 if (price.get("priceType") or {}).get("id") == self._refs.price_type.get("id") or not current_price:
                     current_price = int(price.get("value") or 0)
-            if current.get("name") != body["name"] or current_price != body["salePrices"][0]["value"]:
+            folder_name = str(spec.get("category") or "")
+            if (
+                current.get("name") != body["name"]
+                or current_price != body["salePrices"][0]["value"]
+                or (folder_name and current.get("pathName") != folder_name)
+            ):
                 updated = await self._request("PUT", f"/entity/product/{current['id']}", json=body)
                 existing[code] = updated
         for start in range(0, len(to_create), 100):
@@ -205,7 +227,7 @@ class MoySklad:
             positions.append(
                 {
                     "quantity": quantity,
-                    "price": 0,
+                    "price": lot_price(product),
                     "assortment": {"meta": product["meta"]},
                 }
             )
@@ -379,6 +401,7 @@ def variant_specs(db: Session) -> tuple[list[dict[str, Any]], dict[str, int]]:
                 "name": f"{variant.product.name} / {variant.label}",
                 "price": variant.price,
                 "description": variant.product.category,
+                "category": variant.product.category,
             }
         )
         target[variant.id] = max(int(variant.stock), 0)
