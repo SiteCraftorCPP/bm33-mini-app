@@ -167,6 +167,7 @@ class TelegramService:
                         self.settings.webapp_base_url,
                         telegram_user_id=order.telegram_user_id,
                         telegram_username=order.telegram_username,
+                        phone=order.phone,
                     )
                     if call.message:
                         await call.message.edit_text(
@@ -270,6 +271,7 @@ class TelegramService:
                 self.settings.webapp_base_url,
                 telegram_user_id=order.telegram_user_id,
                 telegram_username=order.telegram_username,
+                phone=order.phone,
             )
         for chat_id in self.target_chat_ids:
             await self._send_order_card(chat_id, text, markup, order)
@@ -302,6 +304,7 @@ class TelegramService:
                 self.settings.webapp_base_url,
                 telegram_user_id=order.telegram_user_id,
                 telegram_username=order.telegram_username,
+                phone=order.phone,
             )
         for chat_id in self.target_chat_ids:
             await self._send_order_card(chat_id, text, markup, order)

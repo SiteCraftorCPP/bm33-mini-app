@@ -84,6 +84,9 @@ def format_order_text(order: Order) -> str:
             f"Получение: {order.delivery or 'уточнить'}",
         ]
     )
+    contact = telegram_contact_url(order.telegram_username, order.phone)
+    if contact:
+        lines.append(f"Telegram: {contact}")
     if order.comment:
         lines.append(f"Комментарий: {order.comment}")
     return "\n".join(lines)
@@ -236,11 +239,21 @@ def format_order_edit_confirm_remove(order: Order, item) -> str:
     )
 
 
-def _client_contact_row(telegram_user_id: int, telegram_username: str) -> list[InlineKeyboardButton]:
+def telegram_contact_url(telegram_username: str, phone: str) -> str:
     handle = (telegram_username or "").strip().lstrip("@")
-    if not handle:
+    if handle:
+        return f"https://t.me/{handle}"
+    digits = "".join(ch for ch in (phone or "") if ch.isdigit())
+    if len(digits) >= 11:
+        return f"https://t.me/+{digits}"
+    return ""
+
+
+def _client_contact_row(telegram_username: str, phone: str) -> list[InlineKeyboardButton]:
+    url = telegram_contact_url(telegram_username, phone)
+    if not url:
         return []
-    return [InlineKeyboardButton(text="💬 Написать клиенту", url=f"https://t.me/{handle}")]
+    return [InlineKeyboardButton(text="💬 Написать клиенту", url=url)]
 
 
 def order_action_markup(
@@ -250,16 +263,17 @@ def order_action_markup(
     *,
     telegram_user_id: int = 0,
     telegram_username: str = "",
+    phone: str = "",
 ) -> InlineKeyboardMarkup | None:
     if status == "cancelled":
         return None
     if status == "accepted":
         return order_action_markup_accepted_edit(
             order_id,
-            telegram_user_id=telegram_user_id,
             telegram_username=telegram_username,
+            phone=phone,
         )
-    client_row = _client_contact_row(telegram_user_id, telegram_username)
+    client_row = _client_contact_row(telegram_username, phone)
     edit_row = [
         InlineKeyboardButton(text="✏️ Состав", callback_data=f"oed:{order_id}:list:0"),
     ]
@@ -299,12 +313,12 @@ def order_action_markup(
 def order_action_markup_accepted_edit(
     order_id: int,
     *,
-    telegram_user_id: int = 0,
     telegram_username: str = "",
+    phone: str = "",
 ) -> InlineKeyboardMarkup:
     """Карточка принятого заказа: правка состава (возврат в таблицу при уменьшении)."""
     rows: list[list[InlineKeyboardButton]] = []
-    client_row = _client_contact_row(telegram_user_id, telegram_username)
+    client_row = _client_contact_row(telegram_username, phone)
     if client_row:
         rows.append(client_row)
     rows.append(

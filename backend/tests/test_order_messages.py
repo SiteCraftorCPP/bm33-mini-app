@@ -29,6 +29,16 @@ def test_format_order_text_uses_dashes_not_bullets() -> None:
     assert "•" not in text
     assert "Bauer Fuse - 20 / 28 / R x 1" in text
     assert "tg://" not in text
+    assert "https://t.me/+79990001122" in format_order_text(
+        Order(
+            id=2,
+            telegram_user_id=9,
+            customer_name="Юлия",
+            phone="+79990001122",
+            total=1,
+            status="new",
+        )
+    )
     entities = order_text_entities(order, text)
     assert entities[0].type == "text_mention"
     assert entities[0].user.id == 1
@@ -63,5 +73,5 @@ def test_order_markup_hides_buttons_after_accept() -> None:
 
 
 def test_client_contact_row_username() -> None:
-    row = _client_contact_row(1, "makar")
+    row = _client_contact_row("makar", "")
     assert row[0].url == "https://t.me/makar"
