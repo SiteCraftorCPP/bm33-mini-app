@@ -250,7 +250,7 @@ def catalog_image_fetch_urls(stored: str) -> list[str]:
                 ):
                     if candidate not in urls:
                         urls.append(candidate)
-            elif chunk not in urls:
+            elif chunk.startswith(("http://", "https://")) and chunk not in urls:
                 urls.append(chunk)
     return urls
 

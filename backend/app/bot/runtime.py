@@ -4,6 +4,7 @@ import asyncio
 import logging
 
 from aiogram import Bot, Dispatcher, F, Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import CommandStart
 from aiogram.types import (
     CallbackQuery,
@@ -262,7 +263,26 @@ class TelegramService:
                 telegram_username=order.telegram_username,
             )
         for chat_id in self.target_chat_ids:
+            await self._send_order_card(chat_id, text, markup, order)
+
+    async def _send_order_card(self, chat_id: int, text: str, markup, order: Order) -> None:
+        try:
             await self.bot.send_message(chat_id, text, reply_markup=markup)
+        except TelegramBadRequest as exc:
+            if "BUTTON_USER_PRIVACY_RESTRICTED" not in str(exc):
+                raise
+            plain = order_action_markup(
+                order.id,
+                order.status,
+                self.settings.webapp_base_url,
+                telegram_user_id=0,
+                telegram_username="",
+            )
+            await self.bot.send_message(
+                chat_id,
+                text + "\n\nКлиент скрыл кнопку профиля. Пишите по телефону из заказа.",
+                reply_markup=plain,
+            )
 
     async def notify_order_updated(self, order_id: int, *, prefix: str = "") -> None:
         if self.bot is None:
@@ -283,7 +303,7 @@ class TelegramService:
                 telegram_username=order.telegram_username,
             )
         for chat_id in self.target_chat_ids:
-            await self.bot.send_message(chat_id, text, reply_markup=markup)
+            await self._send_order_card(chat_id, text, markup, order)
 
     async def notify_restock(self, variant_ids: list[str]) -> None:
         if self.bot is None or not variant_ids:
