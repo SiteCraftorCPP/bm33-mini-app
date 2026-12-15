@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-import html
 import math
 
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, MessageEntity, User, WebAppInfo
 
 from app.models import Order
 from app.phone import format_phone_display
@@ -22,13 +21,40 @@ def _money(value: int) -> str:
     return f"{value:,} ₽".replace(",", " ")
 
 
-def client_profile_url(telegram_user_id: int, telegram_username: str) -> str:
-    handle = (telegram_username or "").strip().lstrip("@")
+def _utf16_len(text: str) -> int:
+    return len(text.encode("utf-16-le")) // 2
+
+
+def order_text_entities(order: Order, text: str) -> list[MessageEntity]:
+    """Имя клиента — кликабельный профиль. tg:// в тексте Telegram не открывает."""
+    name = (order.customer_name or "").strip()
+    if order.telegram_user_id <= 0 or not name:
+        return []
+    marker = f"Клиент: {name}"
+    start = text.find(marker)
+    if start < 0:
+        return []
+    name_start = start + len("Клиент: ")
+    offset = _utf16_len(text[:name_start])
+    length = _utf16_len(name)
+    handle = (order.telegram_username or "").strip().lstrip("@")
     if handle:
-        return f"https://t.me/{handle}"
-    if telegram_user_id > 0:
-        return f"tg://user?id={telegram_user_id}"
-    return ""
+        return [
+            MessageEntity(
+                type="text_link",
+                offset=offset,
+                length=length,
+                url=f"https://t.me/{handle}",
+            )
+        ]
+    return [
+        MessageEntity(
+            type="text_mention",
+            offset=offset,
+            length=length,
+            user=User(id=order.telegram_user_id, is_bot=False, first_name=name[:64]),
+        )
+    ]
 
 
 def format_order_text(order: Order) -> str:
@@ -41,7 +67,7 @@ def format_order_text(order: Order) -> str:
         header,
         "",
         *[
-            f"{html.escape(item.product_name)} - {html.escape(item.variant_label)} x {item.quantity} "
+            f"{item.product_name} - {item.variant_label} x {item.quantity} "
             f"({_money(item.unit_price * item.quantity)})"
             for item in order.items
         ],
@@ -52,17 +78,14 @@ def format_order_text(order: Order) -> str:
         lines.append(f"Промокод {order.promo_code}: -{_money(order.discount)}")
     lines.extend(
         [
-            f"Клиент: {html.escape(order.customer_name)}",
-            f"Телефон: {html.escape(format_phone_display(order.phone))}",
-            f"Город: {html.escape(order.city or 'не указан')}",
-            f"Получение: {html.escape(order.delivery or 'уточнить')}",
+            f"Клиент: {order.customer_name}",
+            f"Телефон: {format_phone_display(order.phone)}",
+            f"Город: {order.city or 'не указан'}",
+            f"Получение: {order.delivery or 'уточнить'}",
         ]
     )
-    profile = client_profile_url(order.telegram_user_id, order.telegram_username)
-    if profile:
-        lines.append(f'Telegram: <a href="{html.escape(profile, quote=True)}">{html.escape(profile)}</a>')
     if order.comment:
-        lines.append(f"Комментарий: {html.escape(order.comment)}")
+        lines.append(f"Комментарий: {order.comment}")
     return "\n".join(lines)
 
 

@@ -18,7 +18,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.bot.order_edit_callbacks import handle_order_edit_callback
-from app.bot.order_messages import format_order_text, order_action_markup, user_accepted_markup
+from app.bot.order_messages import (
+    format_order_text,
+    order_action_markup,
+    order_text_entities,
+    user_accepted_markup,
+)
 from app.config import Settings
 from app.db import SessionLocal
 from app.integrations.google_sheets import GoogleSheets, SheetsError
@@ -164,7 +169,11 @@ class TelegramService:
                         telegram_username=order.telegram_username,
                     )
                     if call.message:
-                        await call.message.edit_text(card_text, reply_markup=markup, parse_mode="HTML")
+                        await call.message.edit_text(
+                            card_text,
+                            reply_markup=markup,
+                            entities=order_text_entities(order, card_text),
+                        )
                 except Exception:
                     self.log.exception("order card edit failed")
 
@@ -267,18 +276,15 @@ class TelegramService:
 
     async def _send_order_card(self, chat_id: int, text: str, markup, order: Order) -> None:
         try:
-            await self.bot.send_message(chat_id, text, reply_markup=markup, parse_mode="HTML")
-        except TelegramBadRequest as exc:
-            if "BUTTON_USER_PRIVACY_RESTRICTED" not in str(exc):
-                raise
-            plain = order_action_markup(
-                order.id,
-                order.status,
-                self.settings.webapp_base_url,
-                telegram_user_id=0,
-                telegram_username="",
-            )
-            await self.bot.send_message(chat_id, text, reply_markup=plain, parse_mode="HTML")
+            try:
+                await self.bot.send_message(
+                    chat_id,
+                    text,
+                    reply_markup=markup,
+                    entities=order_text_entities(order, text),
+                )
+            except TelegramBadRequest:
+                await self.bot.send_message(chat_id, text, reply_markup=markup)
 
     async def notify_order_updated(self, order_id: int, *, prefix: str = "") -> None:
         if self.bot is None:

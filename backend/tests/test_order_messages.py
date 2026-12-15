@@ -1,4 +1,9 @@
-from app.bot.order_messages import _client_contact_row, format_order_text, order_action_markup
+from app.bot.order_messages import (
+    _client_contact_row,
+    format_order_text,
+    order_action_markup,
+    order_text_entities,
+)
 from app.models import Order, OrderItem
 
 
@@ -23,7 +28,10 @@ def test_format_order_text_uses_dashes_not_bullets() -> None:
     text = format_order_text(order)
     assert "•" not in text
     assert "Bauer Fuse - 20 / 28 / R x 1" in text
-    assert 'href="tg://user?id=1"' in text
+    assert "tg://" not in text
+    entities = order_text_entities(order, text)
+    assert entities[0].type == "text_mention"
+    assert entities[0].user.id == 1
     assert "—" not in text
 
 
@@ -33,9 +41,14 @@ def test_order_markup_hides_buttons_after_accept() -> None:
     )
     assert accepted is not None
     assert accepted.inline_keyboard[0][0].text != "💬 Написать клиенту"
-    assert 'href="tg://user?id=42"' in format_order_text(
+    card = format_order_text(
         Order(id=1, telegram_user_id=42, customer_name="a", phone="+7", total=1, status="accepted")
     )
+    assert "tg://" not in card
+    assert order_text_entities(
+        Order(id=1, telegram_user_id=42, customer_name="a", phone="+7", total=1, status="accepted"),
+        card,
+    )[0].type == "text_mention"
     assert "Состав" in accepted.inline_keyboard[0][0].text
     assert order_action_markup(1, "cancelled", "https://x.ru") is None
     contacted = order_action_markup(
