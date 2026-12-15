@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import html
 import math
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
@@ -21,6 +22,15 @@ def _money(value: int) -> str:
     return f"{value:,} ₽".replace(",", " ")
 
 
+def client_profile_url(telegram_user_id: int, telegram_username: str) -> str:
+    handle = (telegram_username or "").strip().lstrip("@")
+    if handle:
+        return f"https://t.me/{handle}"
+    if telegram_user_id > 0:
+        return f"tg://user?id={telegram_user_id}"
+    return ""
+
+
 def format_order_text(order: Order) -> str:
     status = STATUS_LINE.get(order.status, order.status)
     header = f"Новый заказ №{order.id}"
@@ -31,7 +41,7 @@ def format_order_text(order: Order) -> str:
         header,
         "",
         *[
-            f"{item.product_name} - {item.variant_label} x {item.quantity} "
+            f"{html.escape(item.product_name)} - {html.escape(item.variant_label)} x {item.quantity} "
             f"({_money(item.unit_price * item.quantity)})"
             for item in order.items
         ],
@@ -42,20 +52,17 @@ def format_order_text(order: Order) -> str:
         lines.append(f"Промокод {order.promo_code}: -{_money(order.discount)}")
     lines.extend(
         [
-            f"Клиент: {order.customer_name}",
-            f"Телефон: {format_phone_display(order.phone)}",
-            f"Город: {order.city or 'не указан'}",
-            f"Получение: {order.delivery or 'уточнить'}",
+            f"Клиент: {html.escape(order.customer_name)}",
+            f"Телефон: {html.escape(format_phone_display(order.phone))}",
+            f"Город: {html.escape(order.city or 'не указан')}",
+            f"Получение: {html.escape(order.delivery or 'уточнить')}",
         ]
     )
-    if order.telegram_username:
-        lines.append(f"Telegram: @{order.telegram_username}")
-    else:
-        lines.append(
-            f"Telegram: без @username (ID {order.telegram_user_id}) - кнопка «Написать клиенту»"
-        )
+    profile = client_profile_url(order.telegram_user_id, order.telegram_username)
+    if profile:
+        lines.append(f'<a href="{html.escape(profile, quote=True)}">Открыть профиль клиента</a>')
     if order.comment:
-        lines.append(f"Комментарий: {order.comment}")
+        lines.append(f"Комментарий: {html.escape(order.comment)}")
     return "\n".join(lines)
 
 
@@ -209,11 +216,9 @@ def format_order_edit_confirm_remove(order: Order, item) -> str:
 def _client_contact_row(telegram_user_id: int, telegram_username: str) -> list[InlineKeyboardButton]:
     if telegram_user_id <= 0:
         return []
-    if telegram_username:
-        handle = telegram_username.strip().lstrip("@")
-        url = f"https://t.me/{handle}"
-    else:
-        url = f"tg://user?id={telegram_user_id}"
+    url = client_profile_url(telegram_user_id, telegram_username)
+    if not url:
+        return []
     return [InlineKeyboardButton(text="💬 Написать клиенту", url=url)]
 
 

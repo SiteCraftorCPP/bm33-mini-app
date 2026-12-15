@@ -23,6 +23,7 @@ def test_format_order_text_uses_dashes_not_bullets() -> None:
     text = format_order_text(order)
     assert "•" not in text
     assert "Bauer Fuse - 20 / 28 / R x 1" in text
+    assert 'href="tg://user?id=1"' in text
     assert "—" not in text
 
 

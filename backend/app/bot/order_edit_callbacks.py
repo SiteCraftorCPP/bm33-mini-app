@@ -161,7 +161,11 @@ async def handle_order_edit_callback(service: TelegramService, call: CallbackQue
             else:
                 text = format_order_edit_header(order, page=page)
                 markup = order_edit_list_markup(order, page=page)
-        await call.message.edit_text(text, reply_markup=markup)
+        await call.message.edit_text(
+            text,
+            reply_markup=markup,
+            parse_mode="HTML" if action == "done" else None,
+        )
     except Exception:
         log.exception("order edit card failed")
 

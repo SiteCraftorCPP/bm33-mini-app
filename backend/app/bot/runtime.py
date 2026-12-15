@@ -164,7 +164,7 @@ class TelegramService:
                         telegram_username=order.telegram_username,
                     )
                     if call.message:
-                        await call.message.edit_text(card_text, reply_markup=markup)
+                        await call.message.edit_text(card_text, reply_markup=markup, parse_mode="HTML")
                 except Exception:
                     self.log.exception("order card edit failed")
 
@@ -267,7 +267,7 @@ class TelegramService:
 
     async def _send_order_card(self, chat_id: int, text: str, markup, order: Order) -> None:
         try:
-            await self.bot.send_message(chat_id, text, reply_markup=markup)
+            await self.bot.send_message(chat_id, text, reply_markup=markup, parse_mode="HTML")
         except TelegramBadRequest as exc:
             if "BUTTON_USER_PRIVACY_RESTRICTED" not in str(exc):
                 raise
@@ -278,11 +278,7 @@ class TelegramService:
                 telegram_user_id=0,
                 telegram_username="",
             )
-            await self.bot.send_message(
-                chat_id,
-                text + "\n\nКлиент скрыл кнопку профиля. Пишите по телефону из заказа.",
-                reply_markup=plain,
-            )
+            await self.bot.send_message(chat_id, text, reply_markup=plain, parse_mode="HTML")
 
     async def notify_order_updated(self, order_id: int, *, prefix: str = "") -> None:
         if self.bot is None:
