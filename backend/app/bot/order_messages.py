@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, MessageEntity, User, WebAppInfo
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, MessageEntity, WebAppInfo
 
 from app.models import Order
 from app.phone import format_phone_display
@@ -38,21 +38,14 @@ def order_text_entities(order: Order, text: str) -> list[MessageEntity]:
     offset = _utf16_len(text[:name_start])
     length = _utf16_len(name)
     handle = (order.telegram_username or "").strip().lstrip("@")
-    if handle:
-        return [
-            MessageEntity(
-                type="text_link",
-                offset=offset,
-                length=length,
-                url=f"https://t.me/{handle}",
-            )
-        ]
+    if not handle:
+        return []
     return [
         MessageEntity(
-            type="text_mention",
+            type="text_link",
             offset=offset,
             length=length,
-            user=User(id=order.telegram_user_id, is_bot=False, first_name=name[:64]),
+            url=f"https://t.me/{handle}",
         )
     ]
 
@@ -239,13 +232,10 @@ def format_order_edit_confirm_remove(order: Order, item) -> str:
     )
 
 
-def telegram_contact_url(telegram_username: str, phone: str) -> str:
+def telegram_contact_url(telegram_username: str, phone: str = "") -> str:
     handle = (telegram_username or "").strip().lstrip("@")
     if handle:
         return f"https://t.me/{handle}"
-    digits = "".join(ch for ch in (phone or "") if ch.isdigit())
-    if len(digits) >= 11:
-        return f"https://t.me/+{digits}"
     return ""
 
 
