@@ -276,15 +276,14 @@ class TelegramService:
 
     async def _send_order_card(self, chat_id: int, text: str, markup, order: Order) -> None:
         try:
-            try:
-                await self.bot.send_message(
-                    chat_id,
-                    text,
-                    reply_markup=markup,
-                    entities=order_text_entities(order, text),
-                )
-            except TelegramBadRequest:
-                await self.bot.send_message(chat_id, text, reply_markup=markup)
+            await self.bot.send_message(
+                chat_id,
+                text,
+                reply_markup=markup,
+                entities=order_text_entities(order, text),
+            )
+        except TelegramBadRequest:
+            await self.bot.send_message(chat_id, text, reply_markup=markup)
 
     async def notify_order_updated(self, order_id: int, *, prefix: str = "") -> None:
         if self.bot is None:
