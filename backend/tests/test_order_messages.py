@@ -32,9 +32,11 @@ def test_order_markup_hides_buttons_after_accept() -> None:
         1, "accepted", "https://x.ru", telegram_user_id=42, telegram_username=""
     )
     assert accepted is not None
-    assert accepted.inline_keyboard[0][0].text == "💬 Написать клиенту"
-    assert accepted.inline_keyboard[0][0].url == "tg://user?id=42"
-    assert "Состав" in accepted.inline_keyboard[1][0].text
+    assert accepted.inline_keyboard[0][0].text != "💬 Написать клиенту"
+    assert 'href="tg://user?id=42"' in format_order_text(
+        Order(id=1, telegram_user_id=42, customer_name="a", phone="+7", total=1, status="accepted")
+    )
+    assert "Состав" in accepted.inline_keyboard[0][0].text
     assert order_action_markup(1, "cancelled", "https://x.ru") is None
     contacted = order_action_markup(
         1, "contacted", "https://x.ru", telegram_user_id=1, telegram_username="client"
@@ -44,7 +46,7 @@ def test_order_markup_hides_buttons_after_accept() -> None:
     assert contacted.inline_keyboard[0][0].url == "https://t.me/client"
     new = order_action_markup(1, "new", "https://x.ru", telegram_user_id=5)
     assert new is not None
-    assert len(new.inline_keyboard) == 4
+    assert len(new.inline_keyboard) == 3
 
 
 def test_client_contact_row_username() -> None:

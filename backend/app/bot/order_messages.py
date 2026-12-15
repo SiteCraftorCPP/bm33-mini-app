@@ -60,7 +60,7 @@ def format_order_text(order: Order) -> str:
     )
     profile = client_profile_url(order.telegram_user_id, order.telegram_username)
     if profile:
-        lines.append(f'<a href="{html.escape(profile, quote=True)}">Открыть профиль клиента</a>')
+        lines.append(f'Telegram: <a href="{html.escape(profile, quote=True)}">{html.escape(profile)}</a>')
     if order.comment:
         lines.append(f"Комментарий: {html.escape(order.comment)}")
     return "\n".join(lines)
@@ -214,12 +214,10 @@ def format_order_edit_confirm_remove(order: Order, item) -> str:
 
 
 def _client_contact_row(telegram_user_id: int, telegram_username: str) -> list[InlineKeyboardButton]:
-    if telegram_user_id <= 0:
+    handle = (telegram_username or "").strip().lstrip("@")
+    if not handle:
         return []
-    url = client_profile_url(telegram_user_id, telegram_username)
-    if not url:
-        return []
-    return [InlineKeyboardButton(text="💬 Написать клиенту", url=url)]
+    return [InlineKeyboardButton(text="💬 Написать клиенту", url=f"https://t.me/{handle}")]
 
 
 def order_action_markup(
